@@ -32,6 +32,7 @@ AegisLM/
 │   └── utils/                   # Reproducibility (RNG state) & hardware/VRAM detection
 ├── scripts/                     # CLI entrypoints for data, tokenizer, pretrain, eval, SFT, generation
 ├── tests/                       # Pytest suite (32 unit & integration tests)
+├── PROJECT_STRUCTURE.md         # Detailed reference of every folder and file
 ├── pyproject.toml
 └── requirements.txt
 ```
