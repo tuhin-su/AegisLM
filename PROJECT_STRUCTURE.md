@@ -108,6 +108,7 @@ This document explains the purpose of every folder and file in the **AegisLM** r
 | `scripts/evaluate.py` | Evaluates a saved checkpoint on `train`, `val`, or `test` shards and prints perplexity & throughput. |
 | `scripts/finetune_sft.py` | Runs supervised instruction fine-tuning on conversational JSONL data. |
 | `scripts/generate.py` | Standalone CLI for text generation (supports `--stream`, temperature, Top-K, Top-P, repetition penalty). |
+| `scripts/export_gguf.py` | Exports an AegisLM Safetensors checkpoint + SentencePiece tokenizer to GGUF (`gpt2` arch) for `llama.cpp`. |
 
 ---
 
@@ -123,6 +124,7 @@ This document explains the purpose of every folder and file in the **AegisLM** r
 | `tests/test_training.py` | Tests cosine warmup scheduler, Safetensors checkpoint reproducibility, pretraining smoke run + resume, and hardware detection. |
 | `tests/test_sft.py` | Tests SFT JSONL validation, assistant-only loss masking, EOS inclusion, and `SFTTrainer` smoke run. |
 | `tests/test_inference.py` | Tests `AegisGenerator` loading, autoregressive generation, streaming output, and EOS termination. |
+| `tests/test_export_gguf.py` | Tests GGUF export and verifies tensor names/metadata with `gguf.GGUFReader`. |
 
 ---
 

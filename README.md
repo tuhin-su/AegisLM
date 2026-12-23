@@ -105,3 +105,20 @@ Provide a JSONL file where each line has `{"messages": [{"role": "user", "conten
   --top-p 0.9 \
   --stream
 ```
+
+### 8. Export Model for Another System (Safetensors or GGUF)
+
+#### Option A: Portable PyTorch / Safetensors Bundle
+Copy the 4 self-contained files from any checkpoint directory (`model.safetensors`, `config.yaml`, `tokenizer.model`, `tokenizer.vocab`) to the target machine and run `scripts/generate.py` or `AegisGenerator.from_checkpoint(...)`.
+
+#### Option B: Export to GGUF (GPT-2 compatible for `llama.cpp`)
+```bash
+.venv/bin/python scripts/export_gguf.py \
+  --checkpoint checkpoints/pretrain/best \
+  --output checkpoints/aegislm-tiny-f16.gguf \
+  --dtype f16
+```
+Then run with `llama.cpp`:
+```bash
+./llama-cli -m checkpoints/aegislm-tiny-f16.gguf -p "Once upon a time" -n 64
+```
