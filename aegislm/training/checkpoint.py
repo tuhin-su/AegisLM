@@ -1,14 +1,4 @@
-"""
-Chapter 11c: Checkpoint Management (Safetensors + Full Trainer State)
-=====================================================================
-
-A self-contained checkpoint directory stores everything needed for both
-inference and exact training resumption:
-- ``model.safetensors``: Model weights in safe, zero-copy Safetensors format.
-- ``config.yaml``: ``AegisLMConfig`` so the model can be reconstructed anywhere.
-- ``tokenizer.model`` / ``.vocab``: The exact SentencePiece tokenizer used.
-- ``trainer_state.pt``: Optimizer moments, LR scheduler step, best val loss, and RNG states.
-"""
+"""Simple checkpoint save and load functions (Safetensors + trainer state)."""
 
 from pathlib import Path
 from typing import Any, Optional
@@ -17,7 +7,7 @@ from safetensors.torch import load_model, save_model
 import torch
 
 from aegislm.model import AegisLMConfig, AegisLMModel
-from aegislm.tokenizer import AegisTokenizer
+from aegislm.tokenizer import save_tokenizer_files
 from aegislm.utils.reproducibility import get_rng_state, set_rng_state
 
 
@@ -28,19 +18,18 @@ def save_checkpoint(
     scheduler: Optional[torch.optim.lr_scheduler.LRScheduler] = None,
     step: int = 0,
     best_val_loss: float = float("inf"),
-    tokenizer: Optional[AegisTokenizer] = None,
+    tokenizer_path: Optional[str | Path] = None,
     extra_metadata: Optional[dict[str, Any]] = None,
 ) -> Path:
-    """Persist model weights (Safetensors), config, tokenizer, and trainer state."""
+    """Save model weights (Safetensors), config, tokenizer files, and trainer state."""
     out_dir = Path(checkpoint_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # safetensors.torch.save_model handles tied weights (shared tensors) cleanly
     save_model(model, str(out_dir / "model.safetensors"))
     model.config.to_yaml(out_dir / "config.yaml")
 
-    if tokenizer is not None:
-        tokenizer.save(out_dir, name="tokenizer")
+    if tokenizer_path is not None and Path(tokenizer_path).exists():
+        save_tokenizer_files(tokenizer_path, out_dir, name="tokenizer")
 
     trainer_state: dict[str, Any] = {
         "step": step,
@@ -64,7 +53,7 @@ def load_checkpoint(
     scheduler: Optional[torch.optim.lr_scheduler.LRScheduler] = None,
     restore_rng: bool = True,
 ) -> tuple[AegisLMModel, dict[str, Any]]:
-    """Reconstruct ``AegisLMModel`` from Safetensors and optionally restore training state."""
+    """Load AegisLMModel from Safetensors and optionally restore optimizer/RNG state."""
     ckpt_dir = Path(checkpoint_dir)
     if not ckpt_dir.exists():
         raise FileNotFoundError(f"Checkpoint directory not found: {ckpt_dir}")

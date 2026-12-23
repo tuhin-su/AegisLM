@@ -1,5 +1,19 @@
-"""Custom SentencePiece BPE tokenizer for AegisLM."""
+"""Simple function-based BPE tokenizer helpers."""
 
-from aegislm.tokenizer.bpe import AegisTokenizer
+from aegislm.tokenizer.bpe import (
+    decode_ids,
+    encode_text,
+    load_tokenizer,
+    preprocess_text,
+    save_tokenizer_files,
+    train_tokenizer,
+)
 
-__all__ = ["AegisTokenizer"]
+__all__ = [
+    "decode_ids",
+    "encode_text",
+    "load_tokenizer",
+    "preprocess_text",
+    "save_tokenizer_files",
+    "train_tokenizer",
+]
