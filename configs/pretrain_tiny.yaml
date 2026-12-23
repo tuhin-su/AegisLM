@@ -1,23 +1,26 @@
-data_dir: data/tokenized/pretrain
-tokenizer_path: tokenizer/aegislm_bpe_4096.model
-checkpoint_dir: checkpoints/pretrain
-log_dir: logs/pretrain
-batch_size: 2
-grad_accum_steps: 16
-seq_len: 512
-max_steps: 10000
-warmup_steps: 500
-learning_rate: 0.0003
-min_lr_ratio: 0.1
-weight_decay: 0.1
-beta1: 0.9
-beta2: 0.95
-grad_clip: 1.0
-use_amp: true
-device: auto
-num_workers: 2
-seed: 42
-log_interval: 10
-eval_interval: 250
-eval_steps: 50
-save_interval: 500
+# Pretraining Config: AegisLM-Tiny
+data_dir: data/tokenized/pretrain              # Folder containing train_*.bin and val_*.bin shards
+tokenizer_path: tokenizer/aegislm_bpe_4096.model # SentencePiece .model file copied into checkpoints
+checkpoint_dir: checkpoints/pretrain           # Folder where best/ and latest/ checkpoints are saved
+log_dir: logs/pretrain                         # Folder for TensorBoard training graphs
+
+batch_size: 2                  # Sequences per GPU micro-step; larger = faster, uses more VRAM
+grad_accum_steps: 16           # Micro-steps summed before weight update; simulates larger batch without VRAM
+seq_len: 512                   # Tokens per training window (must be <= max_seq_len in model config)
+max_steps: 10000               # Total optimizer updates; more steps = more tokens seen, longer training
+warmup_steps: 500              # Steps to ramp LR from 0 to peak; prevents early training instability
+learning_rate: 0.0003          # Peak AdamW learning rate; too high = unstable loss, too low = slow learning
+min_lr_ratio: 0.1              # Final LR at end of cosine decay (0.1 = 10% of peak learning_rate)
+weight_decay: 0.1              # L2 regularization on 2D weights; helps prevent overfitting
+beta1: 0.9                     # AdamW momentum decay (smooths gradient direction)
+beta2: 0.95                    # AdamW squared-gradient decay (adapts step size per weight)
+grad_clip: 1.0                 # Caps gradient norm at 1.0 to stop sudden loss spikes
+use_amp: true                  # Mixed precision (bfloat16/float16); ~2x faster & lower VRAM on CUDA
+device: auto                   # "auto" picks CUDA GPU if available, otherwise CPU
+num_workers: 2                 # Parallel data-loading processes (0 uses least system RAM)
+seed: 42                       # Random seed for reproducible training runs
+
+log_interval: 10               # Print & log metrics every N steps
+eval_interval: 250             # Run validation loss check every N steps
+eval_steps: 50                 # Number of validation batches per eval check (higher = steadier metric)
+save_interval: 500             # Save latest/ checkpoint every N steps for crash recovery

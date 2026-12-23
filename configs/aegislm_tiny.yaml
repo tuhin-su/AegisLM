@@ -1,13 +1,14 @@
-model_name: AegisLM-Tiny
-version: 0.1.0
-vocab_size: 4096
-max_seq_len: 512
-n_layers: 5
-d_model: 384
-n_heads: 6
-d_ff: 1536
-dropout: 0.1
-bias: true
-tie_embeddings: true
-layer_norm_eps: 1.0e-5
-init_std: 0.02
+# Model Architecture Config: AegisLM-Tiny (~10.64M parameters)
+model_name: AegisLM-Tiny       # Display name saved in checkpoints and GGUF metadata
+version: 0.1.0                 # Model config version tag
+vocab_size: 4096               # Number of subword tokens; larger = fewer splits, more embedding memory
+max_seq_len: 512               # Max context window (tokens); larger = longer memory, more VRAM
+n_layers: 5                    # Number of Transformer blocks; more layers = deeper reasoning, slower training
+d_model: 384                   # Hidden vector width per token; larger = richer representations, more VRAM
+n_heads: 6                     # Attention heads (must divide d_model evenly); more heads = finer focus patterns
+d_ff: 1536                     # Feed-forward hidden size (usually 4x d_model); larger = more capacity
+dropout: 0.1                   # Randomly drops 10% of activations during training to prevent overfitting
+bias: true                     # Include learnable bias terms in Linear layers
+tie_embeddings: true           # Share input & output token weights; saves memory & improves generalization
+layer_norm_eps: 1.0e-5         # Small constant preventing division-by-zero in LayerNorm
+init_std: 0.02                 # Standard deviation for random weight initialization at step 0

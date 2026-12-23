@@ -1,23 +1,26 @@
-data_dir: data/tokenized/pretrain_agent
-tokenizer_path: tokenizer/aegislm_bpe_32768.model
-checkpoint_dir: checkpoints/pretrain_agent
-log_dir: logs/pretrain_agent
-batch_size: 2
-grad_accum_steps: 32
-seq_len: 2048
-max_steps: 50000
-warmup_steps: 1000
-learning_rate: 0.0003
-min_lr_ratio: 0.1
-weight_decay: 0.1
-beta1: 0.9
-beta2: 0.95
-grad_clip: 1.0
-use_amp: true
-device: auto
-num_workers: 2
-seed: 42
-log_interval: 10
-eval_interval: 500
-eval_steps: 50
-save_interval: 1000
+# Pretraining Config: AegisLM-Agent (tuned for 6GB VRAM + 14GB RAM)
+data_dir: data/tokenized/pretrain_agent          # Folder containing train_*.bin and val_*.bin shards
+tokenizer_path: tokenizer/aegislm_bpe_32768.model # 32K tokenizer copied into saved checkpoints
+checkpoint_dir: checkpoints/pretrain_agent       # Folder where best/ and latest/ checkpoints are saved
+log_dir: logs/pretrain_agent                     # Folder for TensorBoard training graphs
+
+batch_size: 1                  # 1 sequence per micro-step keeps peak VRAM safe on 6GB GPUs
+grad_accum_steps: 64           # Sums 64 micro-steps -> 65,536 tokens/update without extra VRAM
+seq_len: 1024                  # Tokens per training window (safe VRAM; increase to 2048 on 12GB+ GPUs)
+max_steps: 50000               # Total optimizer updates (~3.28B tokens seen at 65,536 tokens/step)
+warmup_steps: 1000             # Gradual LR ramp-up over first 1,000 steps for stability
+learning_rate: 0.0003          # Peak AdamW learning rate; lower if loss spikes, raise slightly if too slow
+min_lr_ratio: 0.1              # Final LR at end of cosine decay (10% of peak learning_rate)
+weight_decay: 0.1              # L2 regularization on 2D weights to improve generalization
+beta1: 0.9                     # AdamW momentum decay
+beta2: 0.95                    # AdamW squared-gradient decay
+grad_clip: 1.0                 # Caps gradient norm at 1.0 to prevent training spikes
+use_amp: true                  # Mixed precision (bfloat16/float16); ~2x faster & ~50% less VRAM
+device: auto                   # "auto" picks CUDA GPU if available, otherwise CPU
+num_workers: 0                 # 0 avoids spawning extra worker processes on 14GB RAM systems
+seed: 42                       # Random seed for reproducible training runs
+
+log_interval: 10               # Print & log loss, LR, speed, and VRAM every N steps
+eval_interval: 500             # Check validation loss & save best/ checkpoint every N steps
+eval_steps: 50                 # Number of validation batches per eval check
+save_interval: 1000            # Save latest/ checkpoint every N steps for safe resume

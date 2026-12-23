@@ -1,13 +1,14 @@
-model_name: AegisLM-Agent
-version: 0.2.0
-vocab_size: 32768
-max_seq_len: 2048
-n_layers: 12
-d_model: 768
-n_heads: 12
-d_ff: 3072
-dropout: 0.1
-bias: true
-tie_embeddings: true
-layer_norm_eps: 1.0e-5
-init_std: 0.02
+# Model Architecture Config: AegisLM-Agent (~111.79M parameters)
+model_name: AegisLM-Agent      # Display name saved in checkpoints and GGUF metadata
+version: 0.2.0                 # Model config version tag
+vocab_size: 32768              # 32K subword tokens; handles code symbols & technical words cleanly
+max_seq_len: 2048              # Max context window (tokens); holds longer code, <think>, & tool results
+n_layers: 12                   # 12 Transformer blocks; deeper reasoning & pattern capacity than Tiny
+d_model: 768                   # Hidden vector width per token (GPT-2 Small width)
+n_heads: 12                    # 12 attention heads (d_head = 64); must divide d_model evenly
+d_ff: 3072                     # Feed-forward hidden size (4x d_model); stores factual & coding patterns
+dropout: 0.1                   # Randomly drops 10% of activations during training to reduce overfitting
+bias: true                     # Include learnable bias terms in Linear layers
+tie_embeddings: true           # Share input & output token weights; saves ~25M parameters
+layer_norm_eps: 1.0e-5         # Small constant preventing division-by-zero in LayerNorm
+init_std: 0.02                 # Standard deviation for random weight initialization at step 0

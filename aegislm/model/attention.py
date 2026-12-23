@@ -104,25 +104,20 @@ class CausalSelfAttention(nn.Module):
         k = self.k_proj(x).view(batch_size, seq_len, self.n_heads, self.d_head).transpose(1, 2)
         v = self.v_proj(x).view(batch_size, seq_len, self.n_heads, self.d_head).transpose(1, 2)
 
-        # 2. Compute scaled dot-product attention scores: (B, n_heads, T, T)
-        attn_scores = torch.matmul(q, k.transpose(-2, -1)) * self.scale
-
-        # 3. Apply causal mask M: future positions become -inf -> 0 weight after softmax
-        causal = self.causal_mask[:, :, :seq_len, :seq_len]
-        attn_scores = attn_scores.masked_fill(~causal, float("-inf"))
-
-        # 4. Optionally mask out <pad> key positions so tokens never attend to padding
-        if attention_mask is not None:
+        # 2. Compute FlashAttention / Memory-Efficient Attention (O(N) VRAM instead of O(N^2))
+        dropout_p = self.attn_dropout.p if self.training else 0.0
+        if attention_mask is None:
+            context = F.scaled_dot_product_attention(
+                q, k, v, attn_mask=None, dropout_p=dropout_p, is_causal=True
+            )
+        else:
+            causal = self.causal_mask[:, :, :seq_len, :seq_len]
             pad_mask = attention_mask.to(dtype=torch.bool).view(batch_size, 1, 1, seq_len)
-            attn_scores = attn_scores.masked_fill(~pad_mask, float("-inf"))
+            combined_mask = causal & pad_mask
+            context = F.scaled_dot_product_attention(
+                q, k, v, attn_mask=combined_mask, dropout_p=dropout_p, is_causal=False
+            )
 
-        # 5. Normalize scores into attention probabilities and apply attention dropout
-        attn_probs = F.softmax(attn_scores, dim=-1)
-        attn_probs = self.attn_dropout(attn_probs)
-
-        # 6. Mix value vectors using attention weights: (B, n_heads, T, d_head)
-        context = torch.matmul(attn_probs, v)
-
-        # 7. Concatenate heads back into (B, T, d_model) and apply output projection
+        # 3. Concatenate heads back into (B, T, d_model) and apply output projection
         context = context.transpose(1, 2).contiguous().view(batch_size, seq_len, self.d_model)
         return self.resid_dropout(self.out_proj(context))

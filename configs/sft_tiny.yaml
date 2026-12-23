@@ -1,20 +1,22 @@
-pretrained_checkpoint: checkpoints/pretrain/best
-train_jsonl: data/processed/sft_train.jsonl
-checkpoint_dir: checkpoints/sft
-log_dir: logs/sft
-batch_size: 2
-grad_accum_steps: 8
-seq_len: 512
-max_steps: 500
-warmup_steps: 50
-learning_rate: 5.0e-05
-min_lr_ratio: 0.1
-weight_decay: 0.01
-beta1: 0.9
-beta2: 0.95
-grad_clip: 1.0
-use_amp: true
-device: auto
-seed: 42
-log_interval: 10
-save_interval: 100
+# Supervised Fine-Tuning (SFT) Config: AegisLM-Tiny
+pretrained_checkpoint: checkpoints/pretrain/best # Starting pretrained weights (never overwritten)
+train_jsonl: data/processed/sft_train.jsonl      # Input chat JSONL with {"messages": [...]} rows
+checkpoint_dir: checkpoints/sft                  # Folder where fine-tuned checkpoints are saved
+log_dir: logs/sft                                # Folder for TensorBoard SFT loss graphs
+
+batch_size: 2                  # Conversations per micro-step; larger = more VRAM
+grad_accum_steps: 8            # Micro-steps summed before weight update
+seq_len: 512                   # Max conversation length in tokens (longer chats get truncated)
+max_steps: 500                 # Total SFT steps; too many on small data can overfit/memorize
+warmup_steps: 50               # Steps to ramp LR up gently at the start
+learning_rate: 5.0e-05         # Lower LR than pretraining so we adapt style without forgetting knowledge
+min_lr_ratio: 0.1              # Final LR ratio after cosine decay (10% of peak LR)
+weight_decay: 0.01             # Light weight decay to avoid forgetting pretrained knowledge
+beta1: 0.9                     # AdamW momentum decay
+beta2: 0.95                    # AdamW squared-gradient decay
+grad_clip: 1.0                 # Caps gradient norm to prevent unstable updates
+use_amp: true                  # Mixed precision for faster GPU training & lower VRAM
+device: auto                   # "auto" picks CUDA GPU if available, otherwise CPU
+seed: 42                       # Random seed for reproducible SFT runs
+log_interval: 10               # Print & log SFT loss every N steps
+save_interval: 100             # Save latest/ SFT checkpoint every N steps

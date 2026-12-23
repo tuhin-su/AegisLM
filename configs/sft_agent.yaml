@@ -1,20 +1,22 @@
-pretrained_checkpoint: checkpoints/pretrain_agent/best
-train_jsonl: data/processed/agent_sft/sft_train.jsonl
-checkpoint_dir: checkpoints/sft_agent
-log_dir: logs/sft_agent
-batch_size: 2
-grad_accum_steps: 16
-seq_len: 2048
-max_steps: 2000
-warmup_steps: 100
-learning_rate: 3.0e-05
-min_lr_ratio: 0.1
-weight_decay: 0.01
-beta1: 0.9
-beta2: 0.95
-grad_clip: 1.0
-use_amp: true
-device: auto
-seed: 42
-log_interval: 10
-save_interval: 250
+# Supervised Fine-Tuning (SFT) Config: AegisLM-Agent
+pretrained_checkpoint: checkpoints/pretrain_agent/best  # Starting pretrained weights
+train_jsonl: data/processed/agent_sft/sft_train.jsonl   # Cleaned agentic/chat SFT dataset
+checkpoint_dir: checkpoints/sft_agent                   # Folder where SFT checkpoints are saved
+log_dir: logs/sft_agent                                 # Folder for TensorBoard SFT loss graphs
+
+batch_size: 1                  # 1 conversation per micro-step to keep VRAM usage low
+grad_accum_steps: 32           # Sums 32 micro-steps per update for smooth gradients
+seq_len: 1024                  # Max conversation length in tokens (increase to 2048 on larger GPUs)
+max_steps: 2000                # Total SFT updates; enough to learn chat/tool format without overfitting
+warmup_steps: 100              # Gentle LR warmup over first 100 steps
+learning_rate: 3.0e-05         # Small LR to teach chat & tool-calling without erasing pretraining
+min_lr_ratio: 0.1              # Final LR ratio after cosine decay (10% of peak LR)
+weight_decay: 0.01             # Light weight decay to preserve pretrained capabilities
+beta1: 0.9                     # AdamW momentum decay
+beta2: 0.95                    # AdamW squared-gradient decay
+grad_clip: 1.0                 # Caps gradient norm to prevent unstable updates
+use_amp: true                  # Mixed precision for faster GPU training & lower VRAM
+device: auto                   # "auto" picks CUDA GPU if available, otherwise CPU
+seed: 42                       # Random seed for reproducible SFT runs
+log_interval: 10               # Print & log SFT loss every N steps
+save_interval: 250             # Save latest/ SFT checkpoint every N steps
