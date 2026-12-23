@@ -1,46 +1,44 @@
-"""CLI Step 7: Standalone autoregressive text generation from a saved checkpoint."""
+"""Step 8: Generate text word-by-word from the trained model."""
 
-import argparse
 from pathlib import Path
 
-from aegislm.inference import AegisGenerator, GenerationConfig
+from aegislm.inference import (
+    GenerationConfig,
+    generate_text,
+    load_model_for_inference,
+    stream_text,
+)
 from aegislm.utils.reproducibility import set_seed
 
+# =============================================================================
+# SETTINGS (Edit PROMPT or CHECKPOINT_DIR here):
+#   - Saved model & tokenizer   <- checkpoints/sft_agent/best/ (or pretrain_agent/best/)
+# =============================================================================
+CHECKPOINT_DIR = Path("checkpoints/sft_agent/best")
+PROMPT = "<|user|>\nWrite a Python function to check if a number is prime.\n<|assistant|>\n"
+MAX_NEW_TOKENS = 128
+TEMPERATURE = 0.8
+TOP_K = 40
+TOP_P = 0.9
+REPETITION_PENALTY = 1.1
+STREAM = True
+SEED = 42
 
-def main() -> None:
-    """Load model + tokenizer from checkpoint and generate text for ``--prompt``."""
-    parser = argparse.ArgumentParser(description="Generate text with AegisLM.")
-    parser.add_argument("--checkpoint", type=Path, default=Path("checkpoints/pretrain/best"))
-    parser.add_argument("--tokenizer", type=Path, default=None)
-    parser.add_argument("--prompt", type=str, required=True)
-    parser.add_argument("--max-new-tokens", type=int, default=128)
-    parser.add_argument("--temperature", type=float, default=0.8)
-    parser.add_argument("--top-k", type=int, default=40)
-    parser.add_argument("--top-p", type=float, default=0.9)
-    parser.add_argument("--repetition-penalty", type=float, default=1.1)
-    parser.add_argument("--stream", action="store_true")
-    parser.add_argument("--seed", type=int, default=42)
-    args = parser.parse_args()
+set_seed(SEED)
+model, tok, device = load_model_for_inference(CHECKPOINT_DIR)
+cfg = GenerationConfig(
+    max_new_tokens=MAX_NEW_TOKENS,
+    temperature=TEMPERATURE,
+    top_k=TOP_K,
+    top_p=TOP_P,
+    repetition_penalty=REPETITION_PENALTY,
+)
 
-    set_seed(args.seed)
-    gen = AegisGenerator.from_checkpoint(args.checkpoint, tokenizer_path=args.tokenizer)
-    cfg = GenerationConfig(
-        max_new_tokens=args.max_new_tokens,
-        temperature=args.temperature,
-        top_k=args.top_k,
-        top_p=args.top_p,
-        repetition_penalty=args.repetition_penalty,
-    )
-
-    if args.stream:
-        print(args.prompt, end="", flush=True)
-        for chunk in gen.stream_generate(args.prompt, config=cfg):
-            print(chunk, end="", flush=True)
-        print()
-    else:
-        output = gen.generate(args.prompt, config=cfg)
-        print(f"{args.prompt}{output}")
-
-
-if __name__ == "__main__":
-    main()
+if STREAM:
+    print(PROMPT, end="", flush=True)
+    for chunk in stream_text(model, tok, device, PROMPT, config=cfg):
+        print(chunk, end="", flush=True)
+    print()
+else:
+    output = generate_text(model, tok, device, PROMPT, config=cfg)
+    print(f"{PROMPT}{output}")

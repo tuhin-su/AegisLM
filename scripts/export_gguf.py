@@ -22,7 +22,7 @@ import gguf
 import numpy as np
 import torch
 
-from aegislm.tokenizer import AegisTokenizer
+from aegislm.tokenizer import load_tokenizer
 from aegislm.training.checkpoint import load_checkpoint
 
 
@@ -51,7 +51,7 @@ def export_checkpoint_to_gguf(
     cfg = model.config
 
     tok_path = Path(tokenizer_path) if tokenizer_path is not None else ckpt / "tokenizer.model"
-    tok = AegisTokenizer.load(tok_path)
+    sp = load_tokenizer(tok_path)
 
     np_dtype = np.float16 if dtype == "f16" else np.float32
     file_type = gguf.LlamaFileType.MOSTLY_F16 if dtype == "f16" else gguf.LlamaFileType.ALL_F32
@@ -67,11 +67,10 @@ def export_checkpoint_to_gguf(
     writer.add_layer_norm_eps(cfg.layer_norm_eps)
 
     # Pack SentencePiece vocabulary pieces, scores, and token types
-    sp = tok.sp
     tokens: list[str] = []
     scores: list[float] = []
     token_types: list[int] = []
-    for i in range(tok.vocab_size):
+    for i in range(int(sp.GetPieceSize())):
         tokens.append(sp.IdToPiece(i))
         scores.append(float(sp.GetScore(i)))
         if sp.IsUnknown(i):
@@ -89,10 +88,10 @@ def export_checkpoint_to_gguf(
     writer.add_token_list(tokens)
     writer.add_token_scores(scores)
     writer.add_token_types(token_types)
-    writer.add_bos_token_id(tok.bos_id)
-    writer.add_eos_token_id(tok.eos_id)
-    writer.add_unk_token_id(tok.unk_id)
-    writer.add_pad_token_id(tok.pad_id)
+    writer.add_bos_token_id(int(sp.bos_id()))
+    writer.add_eos_token_id(int(sp.eos_id()))
+    writer.add_unk_token_id(int(sp.unk_id()))
+    writer.add_pad_token_id(int(sp.pad_id()))
 
     def _to_np(t: torch.Tensor, cast_dtype: np.dtype) -> np.ndarray:
         return t.detach().cpu().numpy().astype(cast_dtype, copy=False)

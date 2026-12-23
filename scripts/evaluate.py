@@ -1,34 +1,31 @@
-"""CLI Step 5: Evaluate a saved AegisLM checkpoint on validation or test shards."""
+"""Step 5: Evaluate the pretrained model on the test split (loss & perplexity)."""
 
-import argparse
 from pathlib import Path
 
 from aegislm.training.evaluator import evaluate_checkpoint
 
+# =============================================================================
+# SETTINGS (Edit here if needed):
+#   - Model checkpoint          <- checkpoints/pretrain_agent/best/
+#   - Evaluation token shards   <- data/tokenized/pretrain_agent/
+# =============================================================================
+CHECKPOINT_DIR = Path("checkpoints/pretrain_agent/best")
+DATA_DIR = Path("data/tokenized/pretrain_agent")
+SPLIT = "test"
+SEQ_LEN = 2048
+BATCH_SIZE = 2
+MAX_BATCHES = 100
+DEVICE = "auto"
 
-def main() -> None:
-    """Load a checkpoint and report loss, perplexity, throughput, and VRAM usage."""
-    parser = argparse.ArgumentParser(description="Evaluate an AegisLM checkpoint.")
-    parser.add_argument("--checkpoint", type=Path, default=Path("checkpoints/pretrain/best"))
-    parser.add_argument("--data-dir", type=Path, default=Path("data/tokenized/pretrain"))
-    parser.add_argument("--split", type=str, default="test", choices=["train", "val", "test"])
-    parser.add_argument("--seq-len", type=int, default=512)
-    parser.add_argument("--batch-size", type=int, default=2)
-    parser.add_argument("--max-batches", type=int, default=100)
-    parser.add_argument("--device", type=str, default="auto")
-    args = parser.parse_args()
+metrics = evaluate_checkpoint(
+    checkpoint_dir=CHECKPOINT_DIR,
+    data_dir=DATA_DIR,
+    split=SPLIT,
+    seq_len=SEQ_LEN,
+    batch_size=BATCH_SIZE,
+    max_batches=MAX_BATCHES,
+    device=DEVICE,
+)
 
-    metrics = evaluate_checkpoint(
-        checkpoint_dir=args.checkpoint,
-        data_dir=args.data_dir,
-        split=args.split,
-        seq_len=args.seq_len,
-        batch_size=args.batch_size,
-        max_batches=args.max_batches,
-        device=args.device,
-    )
-    print(f"Evaluation ({args.split}) for {args.checkpoint}: {metrics}")
-
-
-if __name__ == "__main__":
-    main()
+print(f"Evaluation ({SPLIT}) for {CHECKPOINT_DIR}: {metrics}")
+print("Next step: python scripts/prepare_agent_sft.py")

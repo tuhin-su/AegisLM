@@ -1,45 +1,35 @@
-"""CLI Step 2: Train a custom SentencePiece BPE tokenizer on raw text files."""
+"""Step 2: Train SentencePiece BPE tokenizer on all .txt files in data/raw/."""
 
-import argparse
 from pathlib import Path
 
-from aegislm.tokenizer import AegisTokenizer
+from aegislm.tokenizer import train_tokenizer
 
+# =============================================================================
+# SETTINGS (Edit here if needed):
+#   - Input raw text            <- data/raw/*.txt
+#   - Output tokenizer model    -> tokenizer/aegislm_bpe_32768.model & .vocab
+# =============================================================================
+INPUT_DIR = Path("data/raw")
+OUTPUT_PREFIX = Path("tokenizer/aegislm_bpe_32768")
+VOCAB_SIZE = 32768
+CHARACTER_COVERAGE = 0.9995
 
-def main() -> None:
-    """Parse CLI arguments and train the BPE tokenizer from scratch."""
-    parser = argparse.ArgumentParser(description="Train AegisLM SentencePiece BPE tokenizer.")
-    parser.add_argument(
-        "--input",
-        type=Path,
-        nargs="+",
-        required=True,
-        help="Input text file(s) for tokenizer training.",
-    )
-    parser.add_argument(
-        "--output-prefix",
-        type=Path,
-        default=Path("tokenizer/aegislm_bpe_4096"),
-        help="Output model prefix (creates <prefix>.model and <prefix>.vocab).",
-    )
-    parser.add_argument("--vocab-size", type=int, default=4096, help="Vocabulary size.")
-    parser.add_argument(
-        "--character-coverage", type=float, default=0.9995, help="Character coverage."
-    )
-    args = parser.parse_args()
+input_files = sorted(INPUT_DIR.glob("*.txt"))
+if not input_files:
+    raise SystemExit(f"No .txt files found in {INPUT_DIR}")
 
-    tok = AegisTokenizer.train(
-        input_files=args.input,
-        model_prefix=args.output_prefix,
-        vocab_size=args.vocab_size,
-        character_coverage=args.character_coverage,
-    )
-    print(
-        f"Trained tokenizer saved to {tok.model_path} "
-        f"(vocab_size={tok.vocab_size}, pad={tok.pad_id}, unk={tok.unk_id}, "
-        f"bos={tok.bos_id}, eos={tok.eos_id})"
-    )
+print(f"Training tokenizer on {len(input_files)} file(s): {[p.name for p in input_files]}")
 
+tok, model_path = train_tokenizer(
+    input_files=input_files,
+    model_prefix=OUTPUT_PREFIX,
+    vocab_size=VOCAB_SIZE,
+    character_coverage=CHARACTER_COVERAGE,
+)
 
-if __name__ == "__main__":
-    main()
+print(
+    f"Saved tokenizer to {model_path} "
+    f"(vocab_size={tok.GetPieceSize()}, pad={tok.pad_id()}, unk={tok.unk_id()}, "
+    f"bos={tok.bos_id()}, eos={tok.eos_id()})"
+)
+print("Next step: python scripts/prepare_data.py")

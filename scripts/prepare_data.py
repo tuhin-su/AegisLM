@@ -1,50 +1,48 @@
-"""CLI Step 3: Clean, deduplicate, split, and tokenize raw text into binary shards."""
+"""Step 3: Clean, deduplicate, split, and tokenize all files in data/raw/."""
 
-import argparse
 from pathlib import Path
 
-from aegislm.data import DatasetPipeline, ProvenanceRecord
-from aegislm.tokenizer import AegisTokenizer
+from aegislm.data import prepare_pretrain_data
+from aegislm.tokenizer import load_tokenizer
 
+# =============================================================================
+# SETTINGS (Edit here if needed):
+#   - Input raw text            <- data/raw/*.txt & *.jsonl
+#   - Input tokenizer           <- tokenizer/aegislm_bpe_32768.model
+#   - Output token shards       -> data/tokenized/pretrain_agent/*.bin + manifest.json
+# =============================================================================
+INPUT_DIR = Path("data/raw")
+TOKENIZER_PATH = Path("tokenizer/aegislm_bpe_32768.model")
+OUTPUT_DIR = Path("data/tokenized/pretrain_agent")
+SHARD_SIZE_TOKENS = 5_000_000
+VAL_RATIO = 0.02
+TEST_RATIO = 0.02
+MIN_CHARS = 50
+FILTER_LANGUAGE = True
+SEED = 42
 
-def main() -> None:
-    """Run the streaming dataset pipeline and record manifest + provenance metadata."""
-    parser = argparse.ArgumentParser(description="Prepare tokenized dataset shards for AegisLM.")
-    parser.add_argument("--input", type=Path, nargs="+", required=True, help="Raw .txt or .jsonl files.")
-    parser.add_argument("--tokenizer", type=Path, required=True, help="Path to trained .model file.")
-    parser.add_argument("--output-dir", type=Path, default=Path("data/tokenized/pretrain"))
-    parser.add_argument("--dataset-name", type=str, default="custom_corpus")
-    parser.add_argument("--source-url", type=str, default="local")
-    parser.add_argument("--license", type=str, default="CC0 / Public Domain")
-    parser.add_argument("--description", type=str, default="Pretraining text corpus")
-    parser.add_argument("--shard-size-tokens", type=int, default=5_000_000)
-    parser.add_argument("--val-ratio", type=float, default=0.02)
-    parser.add_argument("--test-ratio", type=float, default=0.02)
-    parser.add_argument("--min-chars", type=int, default=50)
-    parser.add_argument("--no-lang-filter", action="store_true")
-    parser.add_argument("--seed", type=int, default=42)
-    args = parser.parse_args()
+input_files = sorted(INPUT_DIR.glob("*.txt")) + sorted(INPUT_DIR.glob("*.jsonl"))
+if not input_files:
+    raise SystemExit(f"No .txt or .jsonl files found in {INPUT_DIR}")
 
-    tok = AegisTokenizer.load(args.tokenizer)
-    pipeline = DatasetPipeline(
-        tokenizer=tok,
-        output_dir=args.output_dir,
-        shard_size_tokens=args.shard_size_tokens,
-        val_ratio=args.val_ratio,
-        test_ratio=args.test_ratio,
-        seed=args.seed,
-        min_chars=args.min_chars,
-        filter_language=not args.no_lang_filter,
-    )
-    prov = ProvenanceRecord(
-        dataset_name=args.dataset_name,
-        source_url=args.source_url,
-        license_name=args.license,
-        description=args.description,
-    )
-    manifest = pipeline.process(args.input, prov)
-    print(f"Dataset prepared in {args.output_dir}: {manifest['splits']}")
+print(f"Preparing {len(input_files)} file(s): {[p.name for p in input_files]}")
 
+tok = load_tokenizer(TOKENIZER_PATH)
+manifest = prepare_pretrain_data(
+    input_files=input_files,
+    tokenizer=tok,
+    output_dir=OUTPUT_DIR,
+    dataset_name="aegislm_agent_corpus",
+    source_url="HuggingFace (fineweb-edu, wikipedia, open-web-math, codeparrot-clean)",
+    license_name="Mixed Open Licenses",
+    description="Pretraining corpus for reasoning, math, and coding",
+    shard_size_tokens=SHARD_SIZE_TOKENS,
+    val_ratio=VAL_RATIO,
+    test_ratio=TEST_RATIO,
+    seed=SEED,
+    min_chars=MIN_CHARS,
+    filter_language=FILTER_LANGUAGE,
+)
 
-if __name__ == "__main__":
-    main()
+print(f"Dataset ready in {OUTPUT_DIR}: {manifest['splits']}")
+print("Next step: python scripts/pretrain.py")

@@ -1,29 +1,23 @@
-"""CLI Step 6: Supervised Instruction Fine-Tuning (SFT) on conversational JSONL data."""
+"""Step 7: Fine-tune the pretrained model on chat / tool-use SFT data."""
 
-import argparse
 from pathlib import Path
 
-from aegislm.tokenizer import AegisTokenizer
-from aegislm.training.sft import SFTConfig, SFTTrainer
+from aegislm.tokenizer import load_tokenizer
+from aegislm.training import SFTConfig, run_sft
 
+# =============================================================================
+# SETTINGS (Edit here if needed):
+#   - SFT settings              <- configs/sft_agent.yaml
+#   - Tokenizer                 <- tokenizer/aegislm_bpe_32768.model
+#   - Saved SFT checkpoints     -> checkpoints/sft_agent/best & latest
+#   - TensorBoard logs          -> logs/sft_agent/
+# =============================================================================
+SFT_CONFIG = Path("configs/sft_agent.yaml")
+TOKENIZER_PATH = Path("tokenizer/aegislm_bpe_32768.model")
 
-def main() -> None:
-    """Load SFT config and tokenizer, then fine-tune the pretrained checkpoint."""
-    parser = argparse.ArgumentParser(description="Instruction fine-tune AegisLM.")
-    parser.add_argument("--config", type=Path, default=Path("configs/sft_tiny.yaml"))
-    parser.add_argument("--tokenizer", type=Path, default=Path("tokenizer/aegislm_bpe_4096.model"))
-    parser.add_argument("--max-steps", type=int, default=None)
-    args = parser.parse_args()
+cfg = SFTConfig.from_yaml(SFT_CONFIG)
+tok = load_tokenizer(TOKENIZER_PATH)
 
-    cfg = SFTConfig.from_yaml(args.config)
-    if args.max_steps is not None:
-        cfg.max_steps = args.max_steps
-
-    tok = AegisTokenizer.load(args.tokenizer)
-    trainer = SFTTrainer(cfg, tok)
-    summary = trainer.train()
-    print(f"SFT complete: {summary}")
-
-
-if __name__ == "__main__":
-    main()
+summary = run_sft(cfg, tok, tokenizer_path=TOKENIZER_PATH)
+print(f"SFT complete: {summary}")
+print("Next step: python scripts/generate.py")
