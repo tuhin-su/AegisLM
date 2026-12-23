@@ -1,9 +1,15 @@
-"""Unit tests for Milestone 5: Custom SentencePiece BPE tokenizer."""
+"""Unit tests for plain-function SentencePiece BPE tokenizer."""
 
 from pathlib import Path
 
-from aegislm.tokenizer import AegisTokenizer
-from aegislm.tokenizer.bpe import preprocess_text
+from aegislm.tokenizer import (
+    decode_ids,
+    encode_text,
+    load_tokenizer,
+    preprocess_text,
+    save_tokenizer_files,
+    train_tokenizer,
+)
 
 
 def test_tokenizer_train_roundtrip_and_reload(tmp_path: Path) -> None:
@@ -18,36 +24,30 @@ def test_tokenizer_train_roundtrip_and_reload(tmp_path: Path) -> None:
     corpus_path.write_text("\n".join(sample_lines), encoding="utf-8")
 
     prefix = tmp_path / "tok" / "test_bpe"
-    tok = AegisTokenizer.train(
-        input_files=corpus_path,
-        model_prefix=prefix,
-        vocab_size=320,
-    )
+    tok, model_path = train_tokenizer(input_files=corpus_path, model_prefix=prefix, vocab_size=320)
 
-    assert tok.vocab_size == 320
-    assert tok.pad_id == 0
-    assert tok.unk_id == 1
-    assert tok.bos_id == 2
-    assert tok.eos_id == 3
+    assert int(tok.GetPieceSize()) == 320
+    assert int(tok.pad_id()) == 0
+    assert int(tok.unk_id()) == 1
+    assert int(tok.bos_id()) == 2
+    assert int(tok.eos_id()) == 3
 
     text = "AegisLM uses causal self-attention and Pre-LayerNorm.\nSecond line 123."
-    ids1 = tok.encode(text)
-    ids2 = tok.encode(text)
+    ids1 = encode_text(tok, text)
+    ids2 = encode_text(tok, text)
     assert ids1 == ids2
-    assert tok.decode(ids1) == text
+    assert decode_ids(tok, ids1) == text
 
-    # Test BOS/EOS handling
-    ids_special = tok.encode(text, add_bos=True, add_eos=True)
-    assert ids_special[0] == tok.bos_id
-    assert ids_special[-1] == tok.eos_id
-    assert tok.decode(ids_special, skip_special_tokens=True) == text
+    ids_special = encode_text(tok, text, add_bos=True, add_eos=True)
+    assert ids_special[0] == int(tok.bos_id())
+    assert ids_special[-1] == int(tok.eos_id())
+    assert decode_ids(tok, ids_special, skip_special_tokens=True) == text
 
-    # Test save and reload
     saved_dir = tmp_path / "saved_tok"
-    saved_model = tok.save(saved_dir)
-    reloaded = AegisTokenizer.load(saved_model)
-    assert reloaded.encode(text) == ids1
-    assert reloaded.decode(ids1) == text
+    saved_model = save_tokenizer_files(model_path, saved_dir)
+    reloaded = load_tokenizer(saved_model)
+    assert encode_text(reloaded, text) == ids1
+    assert decode_ids(reloaded, ids1) == text
 
 
 def test_preprocess_text() -> None:

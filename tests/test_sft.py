@@ -1,4 +1,4 @@
-"""Unit tests for Milestone 10: Instruction fine-tuning (SFT)."""
+"""Unit tests for plain-function instruction fine-tuning (SFT)."""
 
 import json
 from pathlib import Path
@@ -6,24 +6,21 @@ from pathlib import Path
 import pytest
 
 from aegislm.model import AegisLMConfig, AegisLMModel
-from aegislm.tokenizer import AegisTokenizer
+from aegislm.tokenizer import decode_ids, train_tokenizer
 from aegislm.training.checkpoint import save_checkpoint
 from aegislm.training.sft import (
     SFTConfig,
     SFTDataset,
-    SFTTrainer,
     format_and_mask_conversation,
+    run_sft,
     validate_sft_record,
 )
 
 
 def test_sft_validation_and_masking(tmp_path: Path) -> None:
     corpus = tmp_path / "c.txt"
-    corpus.write_text(
-        "Hello user how can I help you today with your story?\n" * 40,
-        encoding="utf-8",
-    )
-    tok = AegisTokenizer.train(corpus, tmp_path / "tok" / "bpe", vocab_size=320)
+    corpus.write_text("Hello user how can I help you today with your story?\n" * 40, encoding="utf-8")
+    tok, _ = train_tokenizer(corpus, tmp_path / "tok" / "bpe", vocab_size=320)
 
     with pytest.raises(ValueError, match="assistant"):
         validate_sft_record({"messages": [{"role": "user", "content": "Hi"}]})
@@ -41,23 +38,22 @@ def test_sft_validation_and_masking(tmp_path: Path) -> None:
     assert tgt.shape == (64,)
     assert attn.shape == (64,)
 
-    # Prompt tokens must be masked (-100), assistant tokens + EOS must be unmasked
     assert (tgt == -100).any()
     unmasked = tgt[tgt != -100].tolist()
-    assert tok.eos_id in unmasked
-    assert "Once upon a time." in tok.decode(unmasked, skip_special_tokens=True)
+    assert int(tok.eos_id()) in unmasked
+    assert "Once upon a time." in decode_ids(tok, unmasked, skip_special_tokens=True)
 
 
 def test_sft_trainer_smoke(tmp_path: Path) -> None:
     corpus = tmp_path / "c.txt"
     corpus.write_text("Once upon a time a little bird sang a happy song.\n" * 40, encoding="utf-8")
-    tok = AegisTokenizer.train(corpus, tmp_path / "tok" / "bpe", vocab_size=320)
+    tok, tok_path = train_tokenizer(corpus, tmp_path / "tok" / "bpe", vocab_size=320)
 
     pretrain_ckpt = tmp_path / "pretrain_ckpt"
     model = AegisLMModel(
         AegisLMConfig(vocab_size=320, max_seq_len=64, n_layers=2, d_model=64, n_heads=4, d_ff=128)
     )
-    save_checkpoint(pretrain_ckpt, model, step=10, tokenizer=tok)
+    save_checkpoint(pretrain_ckpt, model, step=10, tokenizer_path=tok_path)
 
     sft_jsonl = tmp_path / "sft.jsonl"
     records = [
@@ -89,7 +85,6 @@ def test_sft_trainer_smoke(tmp_path: Path) -> None:
         log_interval=1,
         save_interval=2,
     )
-    trainer = SFTTrainer(cfg, tok)
-    summary = trainer.train()
+    summary = run_sft(cfg, tok, tokenizer_path=tok_path)
     assert summary["step"] == 3.0
     assert (tmp_path / "sft_ckpt" / "latest" / "model.safetensors").exists()

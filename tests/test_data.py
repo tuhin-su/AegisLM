@@ -1,19 +1,18 @@
-"""Unit tests for Milestone 6: Dataset cleaning, splitting, sharding, and loading."""
+"""Unit tests for plain-function dataset cleaning, splitting, sharding, and loading."""
 
 import json
 from pathlib import Path
 
 from aegislm.data import (
-    DatasetPipeline,
-    DocumentDeduplicator,
-    ProvenanceRecord,
     ShardedTokenDataset,
+    assign_split,
     clean_text,
+    is_duplicate_text,
     is_english_text,
     is_high_quality,
+    prepare_pretrain_data,
 )
-from aegislm.data.pipeline import assign_split
-from aegislm.tokenizer import AegisTokenizer
+from aegislm.tokenizer import train_tokenizer
 
 
 def test_cleaning_and_quality_filters() -> None:
@@ -29,10 +28,10 @@ def test_cleaning_and_quality_filters() -> None:
 
 
 def test_deduplication_and_leakage_free_split() -> None:
-    dedup = DocumentDeduplicator()
-    assert not dedup.is_duplicate("First document about transformers.")
-    assert dedup.is_duplicate("  first document about transformers.  ")
-    assert len(dedup) == 1
+    seen: set[str] = set()
+    assert not is_duplicate_text("First document about transformers.", seen)
+    assert is_duplicate_text("  first document about transformers.  ", seen)
+    assert len(seen) == 1
 
     s1 = assign_split("Document A", val_ratio=0.1, test_ratio=0.1, seed=42)
     s2 = assign_split("Document A", val_ratio=0.1, test_ratio=0.1, seed=42)
@@ -45,30 +44,27 @@ def test_dataset_pipeline_and_sharded_loader(tmp_path: Path) -> None:
         f"Document number {i}: The decoder-only Transformer model processes tokens in a causal manner and predicts the next token."
         for i in range(60)
     ]
-    # Add a duplicate and a low-quality line
     docs.append(docs[0])
     docs.append("bad")
     raw_file.write_text("\n\n".join(docs), encoding="utf-8")
 
-    tok = AegisTokenizer.train(raw_file, tmp_path / "tok" / "bpe", vocab_size=320)
+    tok, _ = train_tokenizer(raw_file, tmp_path / "tok" / "bpe", vocab_size=320)
     out_dir = tmp_path / "tokenized"
 
-    pipeline = DatasetPipeline(
+    manifest = prepare_pretrain_data(
+        input_files=[raw_file],
         tokenizer=tok,
         output_dir=out_dir,
+        dataset_name="unit_test_corpus",
+        source_url="local",
+        license_name="MIT",
+        description="Synthetic test documents",
         shard_size_tokens=200,
         val_ratio=0.15,
         test_ratio=0.15,
         seed=42,
         min_chars=20,
     )
-    prov = ProvenanceRecord(
-        dataset_name="unit_test_corpus",
-        source_url="local",
-        license_name="MIT",
-        description="Synthetic test documents",
-    )
-    manifest = pipeline.process([raw_file], prov)
 
     assert (out_dir / "manifest.json").exists()
     assert (out_dir / "provenance.json").exists()
@@ -83,7 +79,5 @@ def test_dataset_pipeline_and_sharded_loader(tmp_path: Path) -> None:
     x, y = train_ds[0]
     assert x.shape == (16,)
     assert y.shape == (16,)
-    # Targets are shifted by 1 relative to input_ids
-    # Verify dtype and range
     assert x.min().item() >= 0
-    assert x.max().item() < tok.vocab_size
+    assert x.max().item() < int(tok.GetPieceSize())

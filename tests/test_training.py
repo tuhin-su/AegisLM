@@ -1,18 +1,18 @@
-"""Unit tests for Milestone 7: Pretraining engine, scheduler, and checkpoints."""
+"""Unit tests for plain-function pretraining, scheduler, and checkpoints."""
 
 from pathlib import Path
 
 import torch
 
-from aegislm.data import DatasetPipeline, ProvenanceRecord
+from aegislm.data import prepare_pretrain_data
 from aegislm.model import AegisLMConfig, AegisLMModel
-from aegislm.tokenizer import AegisTokenizer
+from aegislm.tokenizer import train_tokenizer
 from aegislm.training import (
-    Pretrainer,
     TrainingConfig,
     build_cosine_warmup_scheduler,
     create_optimizer,
     load_checkpoint,
+    run_pretraining,
     save_checkpoint,
 )
 from aegislm.utils.hardware import detect_hardware, recommend_batch_size
@@ -31,9 +31,9 @@ def test_cosine_warmup_scheduler() -> None:
         opt.step()
         sched.step()
 
-    assert lrs[0] < lrs[3]  # Warmup increases LR
+    assert lrs[0] < lrs[3]
     assert abs(lrs[3] - 1e-3) < 1e-7
-    assert lrs[-1] < lrs[3]  # Cosine decay decreases LR
+    assert lrs[-1] < lrs[3]
     assert lrs[-1] >= 1e-4 - 1e-7
 
 
@@ -76,17 +76,16 @@ def test_pretrainer_smoke_and_resume(tmp_path: Path) -> None:
     ]
     raw.write_text("\n\n".join(docs), encoding="utf-8")
 
-    tok = AegisTokenizer.train(raw, tmp_path / "tok" / "bpe", vocab_size=320)
+    tok, tok_path = train_tokenizer(raw, tmp_path / "tok" / "bpe", vocab_size=320)
     data_dir = tmp_path / "tokenized"
-    pipeline = DatasetPipeline(tok, data_dir, shard_size_tokens=500, val_ratio=0.1, test_ratio=0.1, min_chars=20)
-    pipeline.process([raw], ProvenanceRecord("smoke", "local", "MIT", "smoke"))
+    prepare_pretrain_data([raw], tok, data_dir, shard_size_tokens=500, val_ratio=0.1, test_ratio=0.1, min_chars=20)
 
     model_cfg = AegisLMConfig(
         vocab_size=320, max_seq_len=32, n_layers=2, d_model=64, n_heads=4, d_ff=128, dropout=0.0
     )
     train_cfg = TrainingConfig(
         data_dir=str(data_dir),
-        tokenizer_path=str(tok.model_path),
+        tokenizer_path=str(tok_path),
         checkpoint_dir=str(tmp_path / "ckpts"),
         log_dir=str(tmp_path / "logs"),
         batch_size=2,
@@ -104,17 +103,14 @@ def test_pretrainer_smoke_and_resume(tmp_path: Path) -> None:
         save_interval=2,
     )
 
-    trainer = Pretrainer(model_cfg, train_cfg, tokenizer=tok)
-    res1 = trainer.train()
+    res1 = run_pretraining(model_cfg, train_cfg, tokenizer_path=tok_path)
     assert res1["step"] == 4.0
     assert (tmp_path / "ckpts" / "latest" / "model.safetensors").exists()
 
-    # Resume for 2 more steps
     train_cfg.max_steps = 6
-    trainer2 = Pretrainer(model_cfg, train_cfg, tokenizer=tok)
-    trainer2.resume(tmp_path / "ckpts" / "latest")
-    assert trainer2.step == 4
-    res2 = trainer2.train()
+    res2 = run_pretraining(
+        model_cfg, train_cfg, tokenizer_path=tok_path, resume_dir=tmp_path / "ckpts" / "latest"
+    )
     assert res2["step"] == 6.0
 
 
