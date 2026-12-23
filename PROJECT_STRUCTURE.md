@@ -25,6 +25,7 @@ This document explains the purpose of every folder and file in the **AegisLM** r
 | File | Purpose |
 | :--- | :--- |
 | `README.md` | Quickstart guide, architecture summary, and end-to-end CLI commands. |
+| `AEGISLM_BOOK.md` | Beginner-friendly, chapter-by-chapter explanation of the entire codebase. |
 | `PROJECT_STRUCTURE.md` | This complete reference of all folders and files in the project. |
 | `pyproject.toml` | Python package metadata (`aegislm` v0.1.0), build system, and `pytest` configuration. |
 | `requirements.txt` | Pinned minimum dependency versions (`torch`, `sentencepiece`, `numpy`, `PyYAML`, `safetensors`, `tensorboard`, `pytest`, `tqdm`). |
@@ -40,6 +41,9 @@ This document explains the purpose of every folder and file in the **AegisLM** r
 | `configs/aegislm_tiny.yaml` | Architecture hyperparameters for **AegisLM-Tiny** (5 layers, `d_model=384`, 6 heads, `d_ff=1536`, vocab 4096, context 512, ~10.64M params). |
 | `configs/pretrain_tiny.yaml` | Pretraining hyperparameters (AdamW `lr=3e-4`, `weight_decay=0.1`, `batch_size=2`, `grad_accum_steps=16`, 10,000 steps, AMP). |
 | `configs/sft_tiny.yaml` | Supervised instruction fine-tuning hyperparameters (`lr=5e-5`, 500 steps, source pretrain checkpoint, output SFT checkpoint dir). |
+| `configs/aegislm_agent.yaml` | Scaled architecture for reasoning, coding, and tool calling (12 layers, `d_model=768`, 12 heads, `d_ff=3072`, vocab 32768, context 2048). |
+| `configs/pretrain_agent.yaml` | Pretraining hyperparameters for `AegisLM-Agent` (`seq_len=2048`, `grad_accum_steps=32`, 50,000 steps). |
+| `configs/sft_agent.yaml` | Agentic SFT hyperparameters for `AegisLM-Agent` (`seq_len=2048`, 2,000 steps, `lr=3e-5`). |
 
 ---
 
@@ -70,6 +74,7 @@ This document explains the purpose of every folder and file in the **AegisLM** r
 | `aegislm/data/cleaning.py` | `clean_text`, `is_high_quality`, `is_english_text`, and `DocumentDeduplicator` (SHA-256 exact deduplication). |
 | `aegislm/data/pipeline.py` | `DatasetPipeline` streaming `.txt`/`.jsonl` documents, filtering, hash-splitting (`train`/`val`/`test` with zero leakage), and writing `uint16` shards + `manifest.json` + `provenance.json`. |
 | `aegislm/data/dataset.py` | `ShardedTokenDataset` using `np.memmap` to serve `(input_ids, targets)` windows from binary shards with minimal RAM. |
+| `aegislm/data/agent_sft.py` | `AgentSFTPipeline` normalizing, validating, deduplicating, and splitting multi-turn tool-use trajectories into `aegislm` or `openai` SFT JSONL. |
 
 ### `aegislm/training/` — Pretraining, Checkpointing, Evaluation & SFT
 | File | Purpose |
@@ -104,6 +109,7 @@ This document explains the purpose of every folder and file in the **AegisLM** r
 | `scripts/download_sample_corpus.py` | Downloads permitted public text datasets (e.g., `tinystories_valid`, `tinystories_train`) into `data/raw/`. |
 | `scripts/train_tokenizer.py` | Trains the custom 4096-vocab SentencePiece BPE tokenizer on raw corpus files. |
 | `scripts/prepare_data.py` | Runs `DatasetPipeline` to clean, deduplicate, split, and tokenize raw text into `data/tokenized/`. |
+| `scripts/prepare_agent_sft.py` | Runs `AgentSFTPipeline` on local JSON/JSONL or HuggingFace datasets to build `sft_train.jsonl` and `sft_val.jsonl`. |
 | `scripts/pretrain.py` | Launches or resumes causal LM pretraining from `configs/pretrain_tiny.yaml`. |
 | `scripts/evaluate.py` | Evaluates a saved checkpoint on `train`, `val`, or `test` shards and prints perplexity & throughput. |
 | `scripts/finetune_sft.py` | Runs supervised instruction fine-tuning on conversational JSONL data. |
@@ -121,6 +127,7 @@ This document explains the purpose of every folder and file in the **AegisLM** r
 | `tests/test_model.py` | Verifies exact `10,642,560` parameter count, tied embeddings, forward shapes/loss, end-to-end causal masking, gradient flow, and CUDA pass. |
 | `tests/test_tokenizer.py` | Tests BPE tokenizer training, deterministic encode/decode round-trips, special tokens, and save/reload. |
 | `tests/test_data.py` | Tests text cleaning, quality/language filters, deduplication, leakage-free splitting, sharding, and `ShardedTokenDataset`. |
+| `tests/test_agent_data.py` | Tests agentic SFT trajectory normalization, tool-call formatting, deduplication, splitting, and CLI execution. |
 | `tests/test_training.py` | Tests cosine warmup scheduler, Safetensors checkpoint reproducibility, pretraining smoke run + resume, and hardware detection. |
 | `tests/test_sft.py` | Tests SFT JSONL validation, assistant-only loss masking, EOS inclusion, and `SFTTrainer` smoke run. |
 | `tests/test_inference.py` | Tests `AegisGenerator` loading, autoregressive generation, streaming output, and EOS termination. |

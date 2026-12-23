@@ -20,9 +20,12 @@ An independently developed, decoder-only Transformer language model built from s
 ```text
 AegisLM/
 ├── configs/
-│   ├── aegislm_tiny.yaml        # Model architecture config
-│   ├── pretrain_tiny.yaml       # Pretraining hyperparameters
-│   └── sft_tiny.yaml            # Instruction fine-tuning hyperparameters
+│   ├── aegislm_tiny.yaml        # Tiny model architecture config (10.64M)
+│   ├── pretrain_tiny.yaml       # Tiny pretraining hyperparameters
+│   ├── sft_tiny.yaml            # Tiny instruction fine-tuning hyperparameters
+│   ├── aegislm_agent.yaml       # Scaled agentic model config (vocab 32768, ctx 2048)
+│   ├── pretrain_agent.yaml      # Scaled agentic pretraining hyperparameters
+│   └── sft_agent.yaml           # Scaled agentic SFT hyperparameters
 ├── aegislm/
 │   ├── model/                   # Config, embeddings, attention, FFN, norm, block, Transformer
 │   ├── tokenizer/               # Custom SentencePiece BPE trainer & wrapper
@@ -33,6 +36,7 @@ AegisLM/
 ├── scripts/                     # CLI entrypoints for data, tokenizer, pretrain, eval, SFT, generation
 ├── tests/                       # Pytest suite (32 unit & integration tests)
 ├── PROJECT_STRUCTURE.md         # Detailed reference of every folder and file
+├── AEGISLM_BOOK.md              # Beginner-friendly chapter-by-chapter guide
 ├── pyproject.toml
 └── requirements.txt
 ```
@@ -48,11 +52,11 @@ python3 -m venv .venv
 
 ## End-to-End Pipeline
 
-### 1. Download a Public Text Corpus
+### 1. Download a Large Public Corpus (Hugging Face)
 ```bash
-.venv/bin/python scripts/download_sample_corpus.py --dataset tinystories_valid
-# Or for full 100M+ token pretraining:
-# .venv/bin/python scripts/download_sample_corpus.py --dataset tinystories_train
+# Educational & reasoning web text (FineWeb-Edu), Wikipedia, Math, or Python code:
+.venv/bin/python scripts/download_sample_corpus.py --dataset fineweb_edu --max-docs 100000
+# Other presets: wikipedia_en, open_web_math, codeparrot_python (or --hf-dataset <any_hf_id>)
 ```
 
 ### 2. Train Custom SentencePiece BPE Tokenizer (4096 vocab)
@@ -88,8 +92,16 @@ Resume from an interrupted run:
 .venv/bin/python scripts/evaluate.py --checkpoint checkpoints/pretrain/best --split test
 ```
 
-### 6. Instruction Fine-Tuning (SFT)
-Provide a JSONL file where each line has `{"messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}]}`:
+### 6. Instruction & Agentic Fine-Tuning (SFT)
+Prepare chat or tool-use trajectories from local JSONL or HuggingFace datasets:
+```bash
+PYTHONPATH=. .venv/bin/python scripts/prepare_agent_sft.py \
+  --hf-dataset NousResearch/hermes-function-calling-v1 \
+  --max-samples 5000 \
+  --output-dir data/processed/agent_sft \
+  --format aegislm
+```
+Or provide a JSONL file where each line has `{"messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}]}`:
 ```bash
 .venv/bin/python scripts/finetune_sft.py --config configs/sft_tiny.yaml
 ```
